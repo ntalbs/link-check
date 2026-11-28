@@ -1,6 +1,10 @@
-use reqwest::{Client, ClientBuilder} ;
+use reqwest::{Client, ClientBuilder};
 use scraper::{Html, Selector};
-use std::{collections::{HashSet, VecDeque}, io::{Write, stdout}, time::Duration};
+use std::{
+    collections::{HashSet, VecDeque},
+    io::{Write, stdout},
+    time::Duration,
+};
 use url::{ParseError, Url};
 
 struct InvalidUrl {
@@ -46,7 +50,10 @@ impl CrawlState {
     }
 
     fn add_invalid(&mut self, page_url: String, invalid_url: String) {
-        self.invalid.push(InvalidUrl { page_url, invalid_url });
+        self.invalid.push(InvalidUrl {
+            page_url,
+            invalid_url,
+        });
     }
 
     fn is_internal(&self, url: &Url) -> bool {
@@ -54,12 +61,7 @@ impl CrawlState {
     }
 
     async fn get_html(&self, url: &Url) -> Result<String, Box<dyn std::error::Error>> {
-        let html = self.client
-            .get(url.as_str())
-            .send()
-            .await?
-            .text()
-            .await?;
+        let html = self.client.get(url.as_str()).send().await?.text().await?;
 
         Ok(html)
     }
@@ -69,13 +71,13 @@ impl CrawlState {
 
         let html = self.get_html(url).await?;
 
-        Ok(Html::parse_document(&html).select(&a)
+        Ok(Html::parse_document(&html)
+            .select(&a)
             .map(|a| a.attr("href").unwrap_or_default())
             .filter(|u| !u.is_empty())
             .map(|u| u.to_string())
             .collect::<Vec<String>>())
     }
-
 }
 
 fn to_url(url: &Url, u: &str) -> Result<Url, ParseError> {
@@ -89,7 +91,11 @@ fn to_url(url: &Url, u: &str) -> Result<Url, ParseError> {
 async fn run(start_url: String) -> Result<CrawlState, Box<dyn std::error::Error>> {
     let mut crawl_state = CrawlState::new(start_url);
     while let Some(page_url) = crawl_state.next_url() {
-        print!("\r\x1b[K>>> check: {page_url}, visited: {}, queue: {}", crawl_state.visited.len(), crawl_state.queue.len());
+        print!(
+            "\r\x1b[K>>> check: {page_url}, visited: {}, queue: {}",
+            crawl_state.visited.len(),
+            crawl_state.queue.len()
+        );
         stdout().flush().unwrap();
 
         if crawl_state.is_internal(&page_url) {
@@ -103,18 +109,14 @@ async fn run(start_url: String) -> Result<CrawlState, Box<dyn std::error::Error>
                         }
                     }
                 }
-                Err(_) => {
-                    crawl_state.add_invalid(page_url.to_string(), page_url.to_string())
-                }
+                Err(_) => crawl_state.add_invalid(page_url.to_string(), page_url.to_string()),
             }
         } else {
             match crawl_state.get_html(&page_url).await {
                 Ok(_) => {
                     // valid: do nothing
                 }
-                Err(_) => {
-                    crawl_state.add_invalid(page_url.to_string(), page_url.to_string())
-                }
+                Err(_) => crawl_state.add_invalid(page_url.to_string(), page_url.to_string()),
             }
         }
     }
