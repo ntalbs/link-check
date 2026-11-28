@@ -1,6 +1,6 @@
-use reqwest::Client ;
+use reqwest::{Client, ClientBuilder} ;
 use scraper::{Html, Selector};
-use std::{collections::{HashSet, VecDeque}, io};
+use std::{collections::{HashSet, VecDeque}, io, time::Duration};
 use url::Url;
 
 struct CrawlState {
@@ -14,7 +14,10 @@ struct CrawlState {
 impl CrawlState {
     fn new(start_url: String) -> Self {
         let mut crawl_state = CrawlState {
-            client: Client::new(),
+            client: ClientBuilder::new()
+                .timeout(Duration::from_secs(10))
+                .build()
+                .unwrap(),
             base_url: Url::parse(&start_url).unwrap(),
             visited: HashSet::new(),
             queue: VecDeque::new(),
