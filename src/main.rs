@@ -1,14 +1,19 @@
 use reqwest::{Client, ClientBuilder} ;
 use scraper::{Html, Selector};
-use std::{collections::{HashSet, VecDeque}, time::Duration};
+use std::{collections::{HashSet, VecDeque}, io::{Write, stdout}, time::Duration};
 use url::{ParseError, Url};
+
+struct InvalidUrl {
+    page_url: String,
+    invalid_url: String,
+}
 
 struct CrawlState {
     client: Client,
     base_url: Url,
     visited: HashSet<Url>,
     queue: VecDeque<Url>,
-    invalid: Vec<String>,
+    invalid: Vec<InvalidUrl>,
 }
 
 impl CrawlState {
@@ -40,8 +45,8 @@ impl CrawlState {
         self.queue.pop_front()
     }
 
-    fn add_invalid(&mut self, invalid_url: String) {
-        self.invalid.push(invalid_url);
+    fn add_invalid(&mut self, page_url: String, invalid_url: String) {
+        self.invalid.push(InvalidUrl { page_url, invalid_url });
     }
 
     fn is_internal(&self, url: &Url) -> bool {
@@ -84,12 +89,8 @@ fn to_url(url: &Url, u: &str) -> Result<Url, ParseError> {
 async fn run(start_url: String) -> Result<CrawlState, Box<dyn std::error::Error>> {
     let mut crawl_state = CrawlState::new(start_url);
     while let Some(page_url) = crawl_state.next_url() {
-
-        /////
-        println!(">>> {page_url}, visited: {}, queue: {}", crawl_state.visited.len(), crawl_state.queue.len());
-        // let mut input = String::new();
-        // io::stdin().read_line(&mut input)?;
-        /////
+        print!("\r\x1b[K>>> check: {page_url}, visited: {}, queue: {}", crawl_state.visited.len(), crawl_state.queue.len());
+        stdout().flush().unwrap();
 
         if crawl_state.is_internal(&page_url) {
             match crawl_state.links_from(&page_url).await {
@@ -98,12 +99,12 @@ async fn run(start_url: String) -> Result<CrawlState, Box<dyn std::error::Error>
                         if let Ok(url) = to_url(&page_url, &link_url) {
                             crawl_state.enqueue(url);
                         } else {
-                            crawl_state.add_invalid(link_url);
+                            crawl_state.add_invalid(page_url.to_string(), link_url);
                         }
                     }
                 }
                 Err(_) => {
-                    crawl_state.add_invalid(page_url.to_string())
+                    crawl_state.add_invalid(page_url.to_string(), page_url.to_string())
                 }
             }
         } else {
@@ -112,7 +113,7 @@ async fn run(start_url: String) -> Result<CrawlState, Box<dyn std::error::Error>
                     // valid: do nothing
                 }
                 Err(_) => {
-                    crawl_state.add_invalid(page_url.to_string())
+                    crawl_state.add_invalid(page_url.to_string(), page_url.to_string())
                 }
             }
         }
@@ -125,8 +126,10 @@ async fn run(start_url: String) -> Result<CrawlState, Box<dyn std::error::Error>
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let crawl_state = run("https://ntalbs.github.io".to_string()).await?;
 
+    println!();
+
     for broken_link in crawl_state.invalid {
-        println!("{broken_link}");
+        println!("{}: {}", broken_link.page_url, broken_link.invalid_url);
     }
 
     Ok(())
