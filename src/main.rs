@@ -1,7 +1,7 @@
 use reqwest::{Client, ClientBuilder} ;
 use scraper::{Html, Selector};
-use std::{collections::{HashSet, VecDeque}, io, time::Duration};
-use url::Url;
+use std::{collections::{HashSet, VecDeque}, time::Duration};
+use url::{ParseError, Url};
 
 struct CrawlState {
     client: Client,
@@ -73,7 +73,13 @@ impl CrawlState {
 
 }
 
-
+fn to_url(url: &Url, u: &str) -> Result<Url, ParseError> {
+    if u.starts_with("http://") || u.starts_with("https://") {
+        Url::parse(&u)
+    } else {
+        url.join(&u)
+    }
+}
 
 async fn run(start_url: String) -> Result<CrawlState, Box<dyn std::error::Error>> {
     let mut crawl_state = CrawlState::new(start_url);
@@ -81,45 +87,35 @@ async fn run(start_url: String) -> Result<CrawlState, Box<dyn std::error::Error>
 
         /////
         println!(">>> {page_url}, visited: {}, queue: {}", crawl_state.visited.len(), crawl_state.queue.len());
-        let mut input = String::new();
-        io::stdin().read_line(&mut input)?;
+        // let mut input = String::new();
+        // io::stdin().read_line(&mut input)?;
         /////
 
         if crawl_state.is_internal(&page_url) {
-            // fetch the doc and extract links
-            print!(">>> internal: ");
             match crawl_state.links_from(&page_url).await {
                 Ok(links) => {
-                    println!("valid");
-
                     for link_url in links {
-                        if link_url.starts_with("http://") || link_url.starts_with("https://") {
-                            crawl_state.enqueue(Url::parse(&link_url)?);
+                        if let Ok(url) = to_url(&page_url, &link_url) {
+                            crawl_state.enqueue(url);
                         } else {
-                            crawl_state.enqueue(page_url.join(&link_url)?);
+                            crawl_state.add_invalid(link_url);
                         }
                     }
                 }
                 Err(_) => {
-                    println!("invalid");
                     crawl_state.add_invalid(page_url.to_string())
                 }
-
             }
         } else {
-            // just check if the link is valid
-            print!(">>> external: ");
             match crawl_state.get_html(&page_url).await {
                 Ok(_) => {
-                    println!("valid")
+                    // valid: do nothing
                 }
                 Err(_) => {
-                    println!("invalid");
                     crawl_state.add_invalid(page_url.to_string())
                 }
             }
         }
-
     }
 
     Ok(crawl_state)
