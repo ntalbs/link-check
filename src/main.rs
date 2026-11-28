@@ -77,45 +77,45 @@ impl CrawlState {
 
 async fn run(start_url: String) -> Result<CrawlState, Box<dyn std::error::Error>> {
     let mut crawl_state = CrawlState::new(start_url);
-    while let Some(url) = crawl_state.next_url() {
+    while let Some(page_url) = crawl_state.next_url() {
 
         /////
-        println!(">>> {url}, visited: {}, queue: {}", crawl_state.visited.len(), crawl_state.queue.len());
+        println!(">>> {page_url}, visited: {}, queue: {}", crawl_state.visited.len(), crawl_state.queue.len());
         let mut input = String::new();
         io::stdin().read_line(&mut input)?;
         /////
 
-        if crawl_state.is_internal(&url) {
+        if crawl_state.is_internal(&page_url) {
             // fetch the doc and extract links
             print!(">>> internal: ");
-            match crawl_state.links_from(&url).await {
+            match crawl_state.links_from(&page_url).await {
                 Ok(links) => {
                     println!("valid");
 
-                    for link in links {
-                        if link.starts_with("http://") || link.starts_with("https://") {
-                            crawl_state.enqueue(Url::parse(&link)?);
+                    for link_url in links {
+                        if link_url.starts_with("http://") || link_url.starts_with("https://") {
+                            crawl_state.enqueue(Url::parse(&link_url)?);
                         } else {
-                            crawl_state.enqueue(url.join(&link)?);
+                            crawl_state.enqueue(page_url.join(&link_url)?);
                         }
                     }
                 }
                 Err(_) => {
                     println!("invalid");
-                    crawl_state.add_invalid(url.to_string())
+                    crawl_state.add_invalid(page_url.to_string())
                 }
 
             }
         } else {
             // just check if the link is valid
             print!(">>> external: ");
-            match crawl_state.get_html(&url).await {
+            match crawl_state.get_html(&page_url).await {
                 Ok(_) => {
                     println!("valid")
                 }
                 Err(_) => {
                     println!("invalid");
-                    crawl_state.add_invalid(url.to_string())
+                    crawl_state.add_invalid(page_url.to_string())
                 }
             }
         }
