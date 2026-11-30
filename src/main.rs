@@ -6,6 +6,13 @@ use std::{
     time::Duration,
 };
 use url::{ParseError, Url};
+use clap::Parser;
+
+#[derive(Debug, Parser)]
+#[clap(version)]
+struct Argument {
+    start_url: String,
+}
 
 struct InvalidUrl {
     page_url: String,
@@ -128,7 +135,8 @@ async fn run(start_url: String) -> Result<CrawlState, Box<dyn std::error::Error>
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let crawl_state = run("https://ntalbs.github.io".to_string()).await?;
+    let arg = Argument::parse();
+    let crawl_state = run(arg.start_url).await?;
 
     println!();
 
