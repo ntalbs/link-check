@@ -14,9 +14,9 @@ struct Argument {
     start_url: String,
 }
 
-struct InvalidUrl {
-    page_url: String,
-    invalid_url: String,
+struct Link {
+    url: String,
+    from: String,
 }
 
 struct CrawlState {
@@ -24,7 +24,7 @@ struct CrawlState {
     base_url: Url,
     visited: HashSet<Url>,
     queue: VecDeque<Url>,
-    invalid: Vec<InvalidUrl>,
+    invalid: Vec<Link>,
 }
 
 const TIMEOUT_SECS: u64 = 5;
@@ -58,10 +58,10 @@ impl CrawlState {
         self.queue.pop_front()
     }
 
-    fn add_invalid(&mut self, page_url: String, invalid_url: String) {
-        self.invalid.push(InvalidUrl {
-            page_url,
-            invalid_url,
+    fn add_invalid(&mut self, url: String, from: String) {
+        self.invalid.push(Link {
+            url,
+            from,
         });
     }
 
@@ -114,7 +114,7 @@ async fn run(start_url: String) -> Result<CrawlState, Box<dyn std::error::Error>
                         if let Ok(url) = to_url(&page_url, &link_url) {
                             crawl_state.enqueue(url);
                         } else {
-                            crawl_state.add_invalid(page_url.to_string(), link_url);
+                            crawl_state.add_invalid(link_url, page_url.to_string());
                         }
                     }
                 }
@@ -141,7 +141,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!();
 
     for broken_link in crawl_state.invalid {
-        println!("{}: {}", broken_link.page_url, broken_link.invalid_url);
+        println!("{} in {}", broken_link.url, broken_link.from);
     }
 
     Ok(())
