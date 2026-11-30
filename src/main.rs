@@ -16,7 +16,7 @@ struct Argument {
 
 struct Link {
     url: String,
-    from: String,
+    from: Option<String>,
 }
 
 struct CrawlState {
@@ -61,7 +61,7 @@ impl CrawlState {
     fn add_invalid(&mut self, url: String, from: String) {
         self.invalid.push(Link {
             url,
-            from,
+            from: Some(from),
         });
     }
 
@@ -141,7 +141,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!();
 
     for broken_link in crawl_state.invalid {
-        println!("{} in {}", broken_link.url, broken_link.from);
+        println!("{} in {}", broken_link.url, broken_link.from.unwrap());
     }
 
     Ok(())
