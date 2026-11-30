@@ -21,7 +21,7 @@ struct Link {
 
 struct CrawlState {
     client: Client,
-    base_url: Url,
+    start_url: Url,
     visited: HashSet<Url>,
     queue: VecDeque<Url>,
     invalid: Vec<Link>,
@@ -36,12 +36,12 @@ impl CrawlState {
                 .timeout(Duration::from_secs(TIMEOUT_SECS))
                 .build()
                 .unwrap(),
-            base_url: Url::parse(&start_url).unwrap(),
+            start_url: Url::parse(&start_url).unwrap(),
             visited: HashSet::new(),
             queue: VecDeque::new(),
             invalid: Vec::new(),
         };
-        crawl_state.enqueue(crawl_state.base_url.clone());
+        crawl_state.enqueue(crawl_state.start_url.clone());
         crawl_state
     }
 
@@ -66,7 +66,7 @@ impl CrawlState {
     }
 
     fn is_internal(&self, url: &Url) -> bool {
-        self.base_url.domain() == url.domain()
+        self.start_url.domain() == url.domain()
     }
 
     async fn get_html(&self, url: &Url) -> Result<String, Box<dyn std::error::Error>> {
