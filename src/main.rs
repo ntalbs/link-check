@@ -20,11 +20,13 @@ struct CrawlState {
     invalid: Vec<InvalidUrl>,
 }
 
+const TIMEOUT_SECS: u64 = 5;
+
 impl CrawlState {
     fn new(start_url: String) -> Self {
         let mut crawl_state = CrawlState {
             client: ClientBuilder::new()
-                .timeout(Duration::from_secs(10))
+                .timeout(Duration::from_secs(TIMEOUT_SECS))
                 .build()
                 .unwrap(),
             base_url: Url::parse(&start_url).unwrap(),
