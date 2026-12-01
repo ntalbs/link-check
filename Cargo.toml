@@ -1,7 +1,13 @@
 [package]
-name = "lncheck"
+name = "link-check"
 version = "0.1.0"
+authers = ["ntalbs <ntalbsen@gmail.com>"]
 edition = "2024"
+description = "Checks links in a site."
+repository = "https://github.com/ntalbs/link-check"
+license = "MIT"
+keywords = ["cli", "url", "check", "link"]
+categories = ["command-line-utilities"]
 
 [[bin]]
 name = "lc"
