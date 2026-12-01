@@ -1,3 +1,4 @@
+use clap::Parser;
 use reqwest::{Client, ClientBuilder};
 use scraper::{Html, Selector};
 use std::{
@@ -6,7 +7,6 @@ use std::{
     time::Duration,
 };
 use url::{ParseError, Url};
-use clap::Parser;
 
 #[derive(Debug, Parser)]
 #[clap(version)]
@@ -22,8 +22,8 @@ struct Link {
 struct CrawlState {
     client: Client,
     start_url: Url,
-    visited: HashSet<Url>,
-    queue: VecDeque<Url>,
+    visited: HashSet<String>,
+    queue: VecDeque<Link>,
     invalid: Vec<Link>,
 }
 
@@ -41,28 +41,25 @@ impl CrawlState {
             queue: VecDeque::new(),
             invalid: Vec::new(),
         };
-        crawl_state.enqueue(crawl_state.start_url.clone());
+        crawl_state.enqueue(Link {
+            url: start_url.clone(),
+            from: None,
+        });
         crawl_state
     }
 
-    fn enqueue(&mut self, url: Url) -> bool {
-        if self.visited.insert(url.clone()) {
-            self.queue.push_back(url);
-            true
-        } else {
-            false
+    fn enqueue(&mut self, link: Link) {
+        if self.visited.insert(link.url.clone()) {
+            self.queue.push_back(link);
         }
     }
 
-    fn next_url(&mut self) -> Option<Url> {
+    fn next_url(&mut self) -> Option<Link> {
         self.queue.pop_front()
     }
 
-    fn add_invalid(&mut self, url: String, from: String) {
-        self.invalid.push(Link {
-            url,
-            from: Some(from),
-        });
+    fn add_invalid(&mut self, link: Link) {
+        self.invalid.push(link);
     }
 
     fn is_internal(&self, url: &Url) -> bool {
@@ -75,7 +72,7 @@ impl CrawlState {
         Ok(html)
     }
 
-    async fn links_from(&self, url: &Url) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    async fn links_from(&self, url: &Url) -> Result<Vec<Link>, Box<dyn std::error::Error>> {
         let a = Selector::parse("a").unwrap();
 
         let html = self.get_html(url).await?;
@@ -84,48 +81,60 @@ impl CrawlState {
             .select(&a)
             .map(|a| a.attr("href").unwrap_or_default())
             .filter(|u| !u.is_empty())
-            .map(|u| u.to_string())
-            .collect::<Vec<String>>())
+            .map(|u| Link {
+                url: u.to_string(),
+                from: Some(url.to_string()),
+            })
+            .collect::<Vec<Link>>())
     }
 }
 
-fn to_url(url: &Url, u: &str) -> Result<Url, ParseError> {
-    if u.starts_with("http://") || u.starts_with("https://") {
-        Url::parse(&u)
+fn to_url(url: &str, from: &Option<String>) -> Result<Url, ParseError> {
+    let mut url = if url.starts_with("http://") || url.starts_with("https://") {
+        Url::parse(url)?
     } else {
-        url.join(&u)
-    }
+        Url::parse(from.as_ref().unwrap())?.join(url)?
+    };
+
+    url.set_fragment(None);
+    Ok(url)
 }
 
 async fn run(start_url: String) -> Result<CrawlState, Box<dyn std::error::Error>> {
     let mut crawl_state = CrawlState::new(start_url);
-    while let Some(page_url) = crawl_state.next_url() {
+
+    while let Some(link) = crawl_state.next_url() {
         print!(
-            "\r\x1b[K>>> check: {page_url}, visited: {}, queue: {}",
+            "\r\x1b[K>>> checking: visited: {}, queue: {}, {}",
             crawl_state.visited.len(),
-            crawl_state.queue.len()
+            crawl_state.queue.len(),
+            link.url
         );
         stdout().flush().unwrap();
 
-        if crawl_state.is_internal(&page_url) {
-            match crawl_state.links_from(&page_url).await {
+        let url = match to_url(&link.url, &link.from) {
+            Ok(url) => url,
+            Err(_) => {
+                crawl_state.add_invalid(link);
+                continue;
+            }
+        };
+
+        if crawl_state.is_internal(&url) {
+            match crawl_state.links_from(&url).await {
                 Ok(links) => {
-                    for link_url in links {
-                        if let Ok(url) = to_url(&page_url, &link_url) {
-                            crawl_state.enqueue(url);
-                        } else {
-                            crawl_state.add_invalid(link_url, page_url.to_string());
-                        }
+                    for ln in links {
+                        crawl_state.enqueue(ln);
                     }
                 }
-                Err(_) => crawl_state.add_invalid(page_url.to_string(), page_url.to_string()),
+                Err(_) => crawl_state.add_invalid(link),
             }
         } else {
-            match crawl_state.get_html(&page_url).await {
+            match crawl_state.get_html(&url).await {
                 Ok(_) => {
                     // valid: do nothing
                 }
-                Err(_) => crawl_state.add_invalid(page_url.to_string(), page_url.to_string()),
+                Err(_) => crawl_state.add_invalid(link),
             }
         }
     }
