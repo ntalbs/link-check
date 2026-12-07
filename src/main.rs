@@ -67,7 +67,14 @@ impl CrawlState {
     }
 
     async fn get_html(&self, url: &Url) -> Result<String, Box<dyn std::error::Error>> {
-        let html = self.client.get(url.as_str()).send().await?.text().await?;
+        let html = self
+            .client
+            .get(url.as_str())
+            .send()
+            .await?
+            .error_for_status()?
+            .text()
+            .await?;
 
         Ok(html)
     }
@@ -150,7 +157,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!();
 
     for broken_link in crawl_state.invalid {
-        println!("{} in {}", broken_link.url, broken_link.from.unwrap());
+        println!("{}\n\tfrom {}", broken_link.url, broken_link.from.unwrap());
     }
 
     Ok(())
