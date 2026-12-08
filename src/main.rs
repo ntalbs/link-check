@@ -20,6 +20,7 @@ struct Argument {
 struct Link {
     url: String,
     from: Option<String>,
+    result: Option<Box<dyn std::error::Error>>,
 }
 
 struct CrawlState {
@@ -63,6 +64,7 @@ impl CrawlState {
         crawl_state.enqueue(Link {
             url: start_url.clone(),
             from: None,
+            result: None,
         });
         crawl_state
     }
@@ -110,6 +112,7 @@ impl CrawlState {
             .map(|u| Link {
                 url: u.to_string(),
                 from: Some(url.to_string()),
+                result: None,
             })
             .collect::<Vec<Link>>())
     }
@@ -160,7 +163,11 @@ async fn run(start_url: String) -> Result<CrawlState, Box<dyn std::error::Error>
                 Ok(_) => {
                     // valid: do nothing
                 }
-                Err(_) => crawl_state.add_invalid(link),
+                Err(e) => {
+                    let mut link = link;
+                    link.result = Some(e);
+                    crawl_state.add_invalid(link)
+                }
             }
         }
     }
@@ -176,7 +183,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!();
 
     for broken_link in crawl_state.invalid {
-        println!("{}\n\tfrom {}", broken_link.url, broken_link.from.unwrap());
+        println!("{}", broken_link.url);
+        println!("\tfrom {}", broken_link.from.unwrap());
+        println!("\terror: {}", broken_link.result.unwrap());
     }
 
     Ok(())
