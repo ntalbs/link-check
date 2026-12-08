@@ -1,5 +1,8 @@
 use clap::Parser;
-use reqwest::{Client, ClientBuilder};
+use reqwest::{
+    Client, ClientBuilder,
+    header::{self, HeaderMap, HeaderValue},
+};
 use scraper::{Html, Selector};
 use std::{
     collections::{HashSet, VecDeque},
@@ -31,8 +34,24 @@ const TIMEOUT_SECS: u64 = 5;
 
 impl CrawlState {
     fn new(start_url: String) -> Self {
+        let mut default_headers = HeaderMap::new();
+        default_headers.insert(
+            header::USER_AGENT,
+            HeaderValue::from_static("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+        );
+        default_headers.insert(
+            header::ACCEPT,
+            HeaderValue::from_static("text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8")
+        );
+        default_headers.insert(
+            header::ACCEPT_LANGUAGE,
+            HeaderValue::from_static("en-GB,en;q=0.9,ko;q=0.8"),
+        );
+        default_headers.insert(header::ACCEPT_ENCODING, HeaderValue::from_static("UTF-8"));
+
         let mut crawl_state = CrawlState {
             client: ClientBuilder::new()
+                .default_headers(default_headers)
                 .timeout(Duration::from_secs(TIMEOUT_SECS))
                 .build()
                 .unwrap(),
